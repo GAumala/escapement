@@ -156,6 +156,34 @@
           (filter (fn [[m _]] (= (str m) "^gpt-5")))
           first second backend-class) => "OpenAICodexBackend")))
 
+  (component "Deepseek / MiniMax resolve to the OpenAI wire backend with their endpoints"
+    (let [mb       (providers/build-injected-credentials-backend
+                     [{:provider :deepseek :api-key "sk-ds"}
+                      {:provider :minimax :api-key "sk-mm"}]
+                     [{:provider :deepseek :model "deepseek-v4-flash"}
+                      {:provider :minimax :model "MiniMax-M3"}])
+          route-of (fn [src] (->> (:routes mb)
+                               (filter (fn [[m _]] (= (str m) src)))
+                               first))]
+      (assertions
+        "deepseek route present, wired to the OpenAI backend"
+        (backend-class (second (route-of "^deepseek-"))) => "OpenAIBackend"
+
+        "deepseek base-url is the Deepseek endpoint"
+        (-> (route-of "^deepseek-") second :opts :base-url) => "https://api.deepseek.com"
+
+        "minimax route present (case-insensitive), wired to the OpenAI backend"
+        (backend-class (second (route-of "(?i)^minimax-"))) => "OpenAIBackend"
+
+        "minimax base-url is the MiniMax endpoint"
+        (-> (route-of "(?i)^minimax-") second :opts :base-url) => "https://api.minimax.io/v1"
+
+        "minimax route matches the CamelCase id"
+        (boolean (re-find (first (route-of "(?i)^minimax-")) "MiniMax-M3")) => true
+
+        "minimax route matches the lowercase id too"
+        (boolean (re-find (first (route-of "(?i)^minimax-")) "minimax-m3")) => true)))
+
   (component "caller overrides win over the static template"
     (let [mb (providers/build-injected-credentials-backend
                [{:provider :openai :api-key "k" :base-url "https://proxy.local/v1"

@@ -15,8 +15,14 @@
 ;; file at ~/.escapement/openai-auth.json (run `escapement login codex`).
 ;;
 ;; Supported `:provider` keywords (see escapement.llm.providers/provider-templates):
-;;   :anthropic :openai :openrouter :z-ai :z-ai-plan :ollama :opencode-go
-;;   :opencode-go-anthropic :codex
+;;   :anthropic :openai :openrouter :deepseek :minimax :z-ai :z-ai-plan :ollama
+;;   :opencode-go :opencode-go-anthropic :codex
+;;
+;; NOTE: :deepseek and :minimax are NOT in the built-in default preference set,
+;; so a chart that names no model won't reach them unless you point
+;; `:llm/preferences` at an alias that targets them (see :minimax below). The
+;; env vars DEEPSEEK_API_KEY / MINIMAX_API_KEY auto-detect the backend, but
+;; model selection still falls back to glm/claude/gpt without this.
 ;;
 ;; ── Models ─────────────────────────────────────────────────────────────────
 ;; Charts select models by ALIAS KEYWORD, never a raw string. `:llm/aliases`
@@ -39,7 +45,9 @@
  :llm/aliases
  {:default-sonnet [{:provider :anthropic :model "claude-sonnet-4-7"}]
   :fast-glm       [{:provider :z-ai-plan :model "glm-4.7"}]
-  :gpt            [{:provider :codex     :model "gpt-5.5"}]}
+  :gpt            [{:provider :codex     :model "gpt-5.5"}]
+  :minimax        [{:provider :minimax  :model "minimax-m3"}]
+  :deepseek       [{:provider :deepseek :model "deepseek-v4-flash"}]}
 
  ;; Ordered fallback for any conversation that names no model.
  :llm/preferences [:default-sonnet]}

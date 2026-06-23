@@ -420,3 +420,38 @@
       "whitespace tolerated"              (r {"retry-after" "  5 "})                  => 5000
       "absent header -> nil"              (r {})                                      => nil
       "unparseable -> nil"                (r {"retry-after" "Wed, 21 Oct 2026 07:28:00 GMT"}) => nil)))
+
+(specification "live MiniMax OpenAI-compat API (gated on MINIMAX_API_KEY)"
+  (if-let [key (System/getenv "MINIMAX_API_KEY")]
+    (let [backend (oai/new-backend {:base-url      (or (System/getenv "MINIMAX_BASE_URL") "https://api.minimax.io/v1")
+                                    :api-key       key
+                                    :default-model (or (System/getenv "MINIMAX_MODEL") "minimax-m3")})
+          ;; M3 is a reasoning model and may spend the cap inside <think>…</think>;
+          ;; give it room and assert on content-block presence rather than a
+          ;; clean text-only reply.
+          req     {:messages   [{:role :user :content [{:type :text :text "Reply with the single word: pong"}]}]
+                   :max-tokens 256}
+          resp    (p/await! (proto/send-turn backend req))]
+      (assertions
+        "live MiniMax response is Malli-valid"
+        (types/validate-response resp) => nil
+        "has at least one content block"
+        (boolean (seq (:content resp))) => true))
+    (do (println "[skip] MINIMAX_API_KEY not set; skipping live MiniMax test")
+        (assertions "skipped" true => true))))
+
+(specification "live Deepseek OpenAI-compat API (gated on DEEPSEEK_API_KEY)"
+  (if-let [key (System/getenv "DEEPSEEK_API_KEY")]
+    (let [backend (oai/new-backend {:base-url      (or (System/getenv "DEEPSEEK_BASE_URL") "https://api.deepseek.com")
+                                    :api-key       key
+                                    :default-model (or (System/getenv "DEEPSEEK_MODEL") "deepseek-v4-flash")})
+          req     {:messages   [{:role :user :content [{:type :text :text "Reply with the single word: pong"}]}]
+                   :max-tokens 64}
+          resp    (p/await! (proto/send-turn backend req))]
+      (assertions
+        "live Deepseek response is Malli-valid"
+        (types/validate-response resp) => nil
+        "has at least one text block"
+        (boolean (some #(= :text (:type %)) (:content resp))) => true))
+    (do (println "[skip] DEEPSEEK_API_KEY not set; skipping live Deepseek test")
+        (assertions "skipped" true => true))))

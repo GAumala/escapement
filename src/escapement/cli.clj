@@ -21,7 +21,7 @@
                                 dir). Set this to a repo the chart clones/operates on
                                 to decouple tool I/O from the session/checkpoint dir.
         --resume                Resume from saved working memory.
-        --backend (api|codex|openai|ollama|opencode-go)  LLM backend (optional; only needed for LLM charts).
+        --backend (api|codex|openai|ollama|deepseek|minimax|opencode-go)  LLM backend (optional; only needed for LLM charts).
         --model <name>          Model name.
         --api-base-url <url>    API base URL.
         --api-key-env <name>    Env-var name holding the API key.
@@ -416,6 +416,22 @@
                                                  (not api-key-env) (assoc :api-key (System/getenv "OLLAMA_API_KEY"))))
          :default-models [m]})
 
+      "deepseek"
+      (let [m (or model "deepseek-v4-flash")]
+        {:backend        (build-openai-backend (cond-> {:base-url      (or api-base-url "https://api.deepseek.com")
+                                                        :default-model m}
+                                                 api-key-env (assoc :api-key (System/getenv api-key-env))
+                                                 (not api-key-env) (assoc :api-key (System/getenv "DEEPSEEK_API_KEY"))))
+         :default-models [m]})
+
+      "minimax"
+      (let [m (or model "minimax-m3")]
+        {:backend        (build-openai-backend (cond-> {:base-url      (or api-base-url "https://api.minimax.io/v1")
+                                                        :default-model m}
+                                                 api-key-env (assoc :api-key (System/getenv api-key-env))
+                                                 (not api-key-env) (assoc :api-key (System/getenv "MINIMAX_API_KEY"))))
+         :default-models [m]})
+
       "opencode-go"
       (let [m (or model "glm-5")]
         {:backend        (build-opencode-go-backend {:api-key  (if api-key-env
@@ -528,12 +544,16 @@
         zai        (System/getenv "ZAI_API_KEY")
         openai     (System/getenv "OPENAI_API_KEY")
         openrouter (System/getenv "OPENROUTER_API_KEY")
+        deepseek   (System/getenv "DEEPSEEK_API_KEY")
+        minimax    (System/getenv "MINIMAX_API_KEY")
         ollama     (System/getenv "OLLAMA_API_KEY")
         ocgo       (System/getenv "OPENCODE_GO_API_KEY")]
     (println "  ANTHROPIC_API_KEY : " (if (seq anthropic) "set" "not set"))
     (println "  ZAI_API_KEY       : " (if (seq zai) "set" "not set"))
     (println "  OPENAI_API_KEY    : " (if (seq openai) "set" "not set"))
     (println "  OPENROUTER_API_KEY: " (if (seq openrouter) "set" "not set"))
+    (println "  DEEPSEEK_API_KEY  : " (if (seq deepseek) "set" "not set"))
+    (println "  MINIMAX_API_KEY   : " (if (seq minimax) "set" "not set"))
     (println "  OLLAMA_API_KEY    : " (if (seq ollama) "set" "not set"))
     (println "  OPENCODE_GO_API_KEY: " (if (seq ocgo) "set" "not set")))
   (let [codex-info (codex-auth-info)
@@ -783,7 +803,7 @@
                                  (die! (str "Error: no LLM backend configured.\n"
                                             "Options:\n"
                                             "  1. Declare :llm/credentials in .escapement.edn (see .escapement.edn.example)\n"
-                                            "  2. Set ANTHROPIC_API_KEY / ZAI_API_KEY / OPENAI_API_KEY / OLLAMA_API_KEY / OPENCODE_GO_API_KEY\n"
+                                            "  2. Set ANTHROPIC_API_KEY / ZAI_API_KEY / OPENAI_API_KEY / DEEPSEEK_API_KEY / MINIMAX_API_KEY / OLLAMA_API_KEY / OPENCODE_GO_API_KEY\n"
                                             "  3. Pass --backend codex  (ChatGPT Plus/Pro subscription; run 'escapement login codex' first)\n"
                                             "See: escapement info   (or:  Guide.adoc, \"LLM backends\")")
                                        1))
@@ -1302,7 +1322,7 @@ Common `run` flags:
   --transcript <path>           Transcript path.
   --checkpoint-dir <dir>        Checkpoint dir.
   --resume                      Resume from saved working memory.
-  --backend (api|codex|openai|ollama|opencode-go)
+  --backend (api|codex|openai|ollama|deepseek|minimax|opencode-go)
                                 LLM backend (only needed for LLM charts).
   --model <name>                Model name.
   --api-base-url <url>          API base URL.

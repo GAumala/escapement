@@ -78,6 +78,8 @@
         zai         (nonblank-env "ZAI_API_KEY")
         openai      (nonblank-env "OPENAI_API_KEY")
         openrouter  (nonblank-env "OPENROUTER_API_KEY")
+        deepseek    (nonblank-env "DEEPSEEK_API_KEY")
+        minimax     (nonblank-env "MINIMAX_API_KEY")
         ollama      (nonblank-env "OLLAMA_API_KEY")
         opencode-go (nonblank-env "OPENCODE_GO_API_KEY")
         codex-auth  (try
@@ -108,6 +110,28 @@
              :api-key       openrouter :base-url "https://openrouter.ai/api/v1"
              :default-model (or (System/getenv "OPENROUTER_MODEL") "openai/gpt-4o-mini")
              :route         #".+/.+"})
+
+      ;; Deepseek's OpenAI-compatible endpoint. Routed ahead of Ollama (whose
+      ;; route also lists `deepseek-`) so a direct Deepseek key wins.
+      deepseek
+      (conj {:kind          :deepseek :source "DEEPSEEK_API_KEY"
+             :api-key       deepseek :base-url "https://api.deepseek.com"
+             :default-model (or (System/getenv "DEEPSEEK_MODEL") "deepseek-v4-flash")
+             :route         #"^deepseek-"})
+
+      ;; MiniMax's OpenAI-compatible endpoint. The API accepts both lowercase
+      ;; (`minimax-m3`) and the CamelCase ids in MiniMax's docs (`MiniMax-M3`),
+      ;; echoing the CamelCase form back either way (verified live). We default
+      ;; to lowercase for consistency with every other provider id and route
+      ;; case-INsensitively so a copy-pasted CamelCase id still dispatches here.
+      ;; NOTE: this overlaps the lowercase `minimax-` routes used by the
+      ;; OpenCode-Go / Ollama gateways — direct MiniMax is ordered first, so a
+      ;; direct key wins `minimax-*` traffic over a gateway.
+      minimax
+      (conj {:kind          :minimax :source "MINIMAX_API_KEY"
+             :api-key       minimax :base-url "https://api.minimax.io/v1"
+             :default-model (or (System/getenv "MINIMAX_MODEL") "minimax-m3")
+             :route         #"(?i)^minimax-"})
 
       ;; Keep established provider routes before newer hosted gateways so
       ;; adding Ollama/OpenCode credentials does not steal existing glm-* traffic.
@@ -147,6 +171,8 @@
     :zai (build-api-backend (select-keys c [:api-key :base-url :default-model :auth-mode :http-timeout-ms]))
     :openai (build-openai-backend (select-keys c [:api-key :base-url :default-model]))
     :openrouter (build-openai-backend (select-keys c [:api-key :base-url :default-model]))
+    :deepseek (build-openai-backend (select-keys c [:api-key :base-url :default-model]))
+    :minimax (build-openai-backend (select-keys c [:api-key :base-url :default-model]))
     :ollama (build-openai-backend (select-keys c [:api-key :base-url :default-model]))
     :opencode-go-openai (build-openai-backend (select-keys c [:api-key :base-url :default-model]))
     :opencode-go-anthropic (build-api-backend (select-keys c [:api-key :base-url :default-model :auth-mode :http-timeout-ms]))
@@ -188,6 +214,12 @@
    :openrouter            {:kind          :openrouter :base-url "https://openrouter.ai/api/v1"
                            :default-model "openai/gpt-4o-mini"
                            :route         #".+/.+"}
+   :deepseek              {:kind          :deepseek :base-url "https://api.deepseek.com"
+                           :default-model "deepseek-v4-flash"
+                           :route         #"^deepseek-"}
+   :minimax               {:kind          :minimax :base-url "https://api.minimax.io/v1"
+                           :default-model "minimax-m3"
+                           :route         #"(?i)^minimax-"}
    :ollama                {:kind          :ollama :base-url "https://ollama.com/v1"
                            :default-model "kimi-k2.5"
                            :route         #"^(kimi-|deepseek-|glm-|minimax-|gpt-oss)"}

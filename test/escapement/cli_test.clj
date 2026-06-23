@@ -128,6 +128,30 @@
           "fallback list"
           (:default-models result) => ["kimi-k2.5"]))))
 
+  (component "explicit Deepseek backend uses the Deepseek OpenAI-compatible endpoint"
+    (with-redefs [cli/build-openai-backend       identity
+                  providers/build-openai-backend identity]
+      (let [result (#'cli/make-backend {:backend "deepseek"})]
+        (assertions
+          "base URL"
+          (get-in result [:backend :base-url]) => "https://api.deepseek.com"
+          "default model"
+          (get-in result [:backend :default-model]) => "deepseek-v4-flash"
+          "fallback list"
+          (:default-models result) => ["deepseek-v4-flash"]))))
+
+  (component "explicit MiniMax backend uses the MiniMax OpenAI-compatible endpoint"
+    (with-redefs [cli/build-openai-backend       identity
+                  providers/build-openai-backend identity]
+      (let [result (#'cli/make-backend {:backend "minimax"})]
+        (assertions
+          "base URL"
+          (get-in result [:backend :base-url]) => "https://api.minimax.io/v1"
+          "default model"
+          (get-in result [:backend :default-model]) => "minimax-m3"
+          "fallback list"
+          (:default-models result) => ["minimax-m3"]))))
+
   (component "OpenCode Go chooses OpenAI-compatible wiring for GLM/Kimi/MIMO models"
     (with-redefs [providers/build-openai-backend identity
                   providers/build-api-backend    identity]
@@ -166,6 +190,32 @@
           (:auth-mode backend) => :x-api-key
           "default model"
           (:default-model backend) => "minimax-m2.7"))))
+
+  (component "MiniMax + Ollama both present: direct MiniMax wins minimax-* traffic"
+    ;; Answers: is there a conflict when both keys are set? The MiniMax route
+    ;; `(?i)^minimax-` overlaps Ollama's `minimax-` alternation, but MiniMax is
+    ;; ordered first, so first-match-wins sends `minimax-*` to direct MiniMax.
+    (with-redefs [providers/nonblank-env (fn [k]
+                                           (when (contains? #{"MINIMAX_API_KEY" "OLLAMA_API_KEY"} k)
+                                             (str k "-value")))]
+      (let [creds (#'providers/detect-available-credentials)
+            kinds (mapv :kind creds)
+            ;; simulate the multi-backend first-match-wins over the route table
+            pick  (fn [model] (->> creds
+                                (filter (fn [c] (re-find (:route c) model)))
+                                first :kind))]
+        (assertions
+          "both providers detected"
+          (and (some? (index-of kinds :minimax))
+            (some? (index-of kinds :ollama))) => true
+          "MiniMax is ordered before Ollama"
+          (< (index-of kinds :minimax) (index-of kinds :ollama)) => true
+          "lowercase minimax-* routes to direct MiniMax, not the Ollama gateway"
+          (pick "minimax-m3") => :minimax
+          "CamelCase MiniMax-* also routes to direct MiniMax"
+          (pick "MiniMax-M3") => :minimax
+          "Ollama still owns its other model families (kimi-*)"
+          (pick "kimi-k2.5") => :ollama))))
 
   (component "auto-detection keeps z.ai glm routing ahead of new hosted gateways"
     (with-redefs [providers/nonblank-env (fn [k]

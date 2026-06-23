@@ -1,5 +1,39 @@
 # Changelog
 
+## [unreleased]
+
+### Added
+
+- **First-class Deepseek and MiniMax providers.** Both expose OpenAI-compatible
+  Chat-Completions endpoints, so they reuse the OpenAI wire backend:
+  - Auto-detected from `DEEPSEEK_API_KEY` (base `https://api.deepseek.com`,
+    default model `deepseek-v4-flash`, override via `DEEPSEEK_MODEL`, route
+    `^deepseek-`) and `MINIMAX_API_KEY` (base `https://api.minimax.io/v1`,
+    default model `minimax-m3`, override via `MINIMAX_MODEL`, route
+    `(?i)^minimax-`).
+  - Explicit `--backend deepseek` / `--backend minimax` (honoring `--model` and
+    `--api-base-url`).
+  - `.escapement.edn` `:llm/credentials` / embeddable-lib injection via the
+    `:deepseek` / `:minimax` provider keywords.
+  - `escapement doctor` now reports `DEEPSEEK_API_KEY` / `MINIMAX_API_KEY`.
+
+  MiniMax's API accepts both lowercase (`minimax-m3`) and the CamelCase ids in
+  its docs (`MiniMax-M3`), normalizing to CamelCase on the wire; we default to
+  lowercase for id consistency and route case-insensitively so either casing
+  dispatches. That route overlaps the lowercase `minimax-` routes used by the
+  OpenCode-Go / Ollama gateways — a direct `MINIMAX_API_KEY` is ordered first,
+  so it wins `minimax-*` traffic over a gateway when both are configured.
+
+  Because `:deepseek`/`:minimax` are NOT in the built-in `:llm/preferences`
+  default (which only names glm/claude/gpt aliases), a chart that pins no model
+  won't reach them from a bare `DEEPSEEK_API_KEY=…` / `MINIMAX_API_KEY=…` run —
+  the backend auto-detects but model resolution falls back to unservable ids.
+  Point `:llm/preferences` at an alias targeting the provider in
+  `.escapement.edn` (see `.escapement.edn.example`). Deriving the candidate
+  list from the selected backend when no preferences are configured is a
+  possible follow-up (would also remove wasted 400-retries for openai/ollama
+  single-key runs), deferred pending maintainer agreement.
+
 ## [unreleased] — feat/opentui-markdown-tables — 2026-06-08
 
 Read-only session replay in the OpenTUI sidecar (`escapement open`) plus GFM
